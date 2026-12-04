@@ -1,0 +1,280 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>WebRTC ICE vs HTTP exit — FraudLens lab</title>
+  <meta name="description" content="Educational lab: compare your HTTP exit IP to WebRTC ICE candidates. No API key. Mismatch is a signal, not an automatic ban." />
+  <link rel="canonical" href="https://fraudlens.io/lab/webrtc/" />
+  <meta name="robots" content="index,follow" />
+  <meta name="theme-color" content="#000000" />
+  <meta property="og:title" content="WebRTC ICE vs HTTP exit — FraudLens lab" />
+  <meta property="og:description" content="No API key. See if ICE public candidates match your HTTP exit — the signal IP lists miss." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://fraudlens.io/lab/webrtc/" />
+  <meta property="og:image" content="https://fraudlens.io/assets/blog/blog-webrtc.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" href="https://fraudlens.io/assets/favicon.svg" type="image/svg+xml" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://fraudlens.io/assets/site.css?v=52" />
+  <style>
+    .lab-grid {
+      display: grid;
+      gap: 1.25rem;
+      margin-top: 1.5rem;
+    }
+    @media (min-width: 720px) {
+      .lab-grid { grid-template-columns: 1fr 1.15fr; align-items: start; }
+    }
+    .lab-panel {
+      background: var(--bg-elev);
+      border: 1px solid #000;
+      box-shadow: var(--shadow);
+      padding: 1.25rem 1.35rem;
+    }
+    .lab-panel h2 {
+      font-family: var(--font-display);
+      font-size: 0.95rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      margin: 0 0 0.85rem;
+    }
+    .lab-meta {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin: 0 0 1rem;
+    }
+    .lab-verdict {
+      display: none;
+      margin: 1rem 0 0;
+      padding: 0.75rem 0.9rem;
+      border: 1px solid #000;
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      font-weight: 500;
+      line-height: 1.4;
+      box-shadow: var(--shadow-sm);
+    }
+    .lab-verdict.is-on { display: block; }
+    .lab-verdict.ok { background: #e8f5ef; color: var(--ok); }
+    .lab-verdict.warn { background: #fff4df; color: var(--warn); }
+    .lab-verdict.bad { background: #f8e8e8; color: var(--danger); }
+    .lab-out {
+      margin: 0;
+      max-height: 22rem;
+      overflow: auto;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      line-height: 1.45;
+      background: #111;
+      color: #eaeaea;
+      border: 1px solid #000;
+      box-shadow: var(--shadow-sm);
+      padding: 1rem;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .lab-actions { display: flex; flex-wrap: wrap; gap: 0.65rem; align-items: center; }
+    .lab-note {
+      margin-top: 1.75rem;
+      padding-top: 1.25rem;
+      border-top: 1px solid #000;
+      font-size: 0.92rem;
+      color: var(--muted);
+    }
+    .lab-note strong { color: var(--ink); }
+  </style>
+</head>
+<body>
+  <div class="atmosphere" aria-hidden="true"></div>
+  <div class="wrap">
+    <div data-frod-nav></div>
+
+    <div class="page-head">
+      <p class="eyebrow">Lab · no API key</p>
+      <h1>WebRTC ICE vs HTTP exit</h1>
+      <p>
+        Compare your browser’s <strong>HTTP exit</strong> to <strong>ICE</strong> candidates from a short STUN gather.
+        Mismatch is a <em>signal</em> for fraud review — not an automatic ban.
+        Soft gaps (WebRTC off, privacy DNS) stay yellow.
+      </p>
+    </div>
+
+    <div class="lab-grid">
+      <div class="lab-panel">
+        <h2>Run</h2>
+        <p class="lab-meta">Client-side only · ~5s gather</p>
+        <p style="margin:0 0 1.1rem;font-size:0.95rem">
+          IP lists score history. This check asks whether the live path looks coherent
+          <em>right now</em> — the layer residential relays under-invest in.
+        </p>
+        <div class="lab-actions">
+          <button type="button" class="btn btn-primary" id="run">Run lab</button>
+          <a class="btn btn-ghost" href="/get-started/">Get keys</a>
+        </div>
+        <div id="verdict" class="lab-verdict" role="status"></div>
+      </div>
+
+      <div class="lab-panel">
+        <h2>Result</h2>
+        <p class="lab-meta">JSON · copy for support / X</p>
+        <pre class="lab-out" id="out">Click Run lab…</pre>
+      </div>
+    </div>
+
+    <div class="lab-note">
+      <strong>What this is not:</strong> production DNS canaries, ECS locality, or <code>/v1/assess</code>.
+      Those need hang <a href="/docs/placement/">collect</a> + server secret.
+      Open kit:
+      <a href="https://github.com/fraudlens-io/webrtc-dns-lab">webrtc-dns-lab</a> ·
+      <a href="https://github.com/fraudlens-io/fraudlens-examples">examples</a> ·
+      <a href="/blog/webrtc-ecs-signals.html">WebRTC + ECS article</a>.
+    </div>
+
+    <p style="margin:2rem 0 3rem">
+      <a class="btn btn-primary" href="/shadow-compare/">Shadow compare →</a>
+      <a class="btn btn-ghost" href="/docs/integrate/" style="margin-left:0.5rem">Integrate</a>
+    </p>
+
+    <div data-frod-footer></div>
+  </div>
+  <script src="https://fraudlens.io/assets/chrome.js?v=52"></script>
+  <script>
+    const out = document.getElementById("out");
+    const verdict = document.getElementById("verdict");
+    const btn = document.getElementById("run");
+
+    const IPV4 = /\b(?:(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\.){3}(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\b/;
+    const IPV6 = /\b(?:[0-9a-fA-F]{1,4}:){2,7}[0-9a-fA-F]{1,4}\b|\b(?:[0-9a-fA-F]{0,4}:){1,7}:\b/;
+
+    function isIp(s) {
+      if (!s || typeof s !== "string") return false;
+      if (IPV4.test(s)) return true;
+      if (s.length < 3) return false;
+      return IPV6.test(s) && s.includes(":");
+    }
+
+    function ipFromCandidate(c) {
+      const direct = c.address || c.ip || c.ipAddress;
+      if (direct && isIp(String(direct).replace(/^\[|\]$/g, ""))) {
+        return String(direct).replace(/^\[|\]$/g, "");
+      }
+      const line = c.candidate || "";
+      const parts = line.replace(/^candidate:/i, "").trim().split(/\s+/);
+      for (const p of parts) {
+        const cleaned = p.replace(/^\[|\]$/g, "");
+        if (isIp(cleaned)) return cleaned;
+      }
+      const v4 = line.match(IPV4);
+      if (v4) return v4[0];
+      const v6 = line.match(IPV6);
+      if (v6 && v6[0].includes(":")) return v6[0];
+      return null;
+    }
+
+    async function httpIp() {
+      const r = await fetch("https://api.ipify.org?format=json", { cache: "no-store" });
+      const j = await r.json();
+      return j.ip;
+    }
+
+    function gatherIce(timeoutMs = 5000) {
+      return new Promise((resolve) => {
+        const pcs = [];
+        const publicIps = new Set();
+        const hostIps = new Set();
+        const detail = [];
+        let settled = false;
+        const finish = () => {
+          if (settled) return;
+          settled = true;
+          pcs.forEach((pc) => { try { pc.close(); } catch {} });
+          resolve({ public_ips: [...publicIps], host_ips: [...hostIps], candidates: detail });
+        };
+        const timer = setTimeout(finish, timeoutMs);
+        try {
+          const pc = new RTCPeerConnection({
+            iceServers: [{ urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] }],
+          });
+          pcs.push(pc);
+          pc.createDataChannel("fl");
+          pc.onicecandidate = (ev) => {
+            if (!ev.candidate) {
+              clearTimeout(timer);
+              finish();
+              return;
+            }
+            const c = ev.candidate;
+            const ip = ipFromCandidate(c);
+            const typ = c.type || "unknown";
+            detail.push({ type: typ, protocol: c.protocol || null, ip });
+            if (!ip) return;
+            if (typ === "srflx" || typ === "relay" || typ === "prflx") publicIps.add(ip);
+            else if (typ === "host") hostIps.add(ip);
+            else publicIps.add(ip);
+          };
+          pc.createOffer().then((o) => pc.setLocalDescription(o)).catch((e) => {
+            clearTimeout(timer);
+            resolve({ public_ips: [], host_ips: [], candidates: [], error: String(e) });
+          });
+        } catch (e) {
+          clearTimeout(timer);
+          resolve({ public_ips: [], host_ips: [], candidates: [], error: String(e) });
+        }
+      });
+    }
+
+    function classify(http, publicIps, hostIps) {
+      if (!publicIps.length && !hostIps.length) {
+        return { cls: "warn", text: "No ICE IPs — WebRTC blocked/disabled (soft / unknown)." };
+      }
+      if (!publicIps.length) {
+        return { cls: "warn", text: "Only host candidates (no srflx) — STUN may be blocked; soft signal." };
+      }
+      const norm = (x) => String(x).toLowerCase();
+      if (publicIps.some((ip) => norm(ip) === norm(http))) {
+        return { cls: "ok", text: "Public ICE (srflx/relay) matches HTTP exit (coherent)." };
+      }
+      return { cls: "bad", text: "Public ICE disagrees with HTTP exit (interesting for fraud review)." };
+    }
+
+    btn.onclick = async () => {
+      btn.disabled = true;
+      btn.textContent = "Gathering…";
+      out.textContent = "Gathering…";
+      verdict.className = "lab-verdict";
+      verdict.textContent = "";
+      try {
+        const [http, ice] = await Promise.all([httpIp(), gatherIce()]);
+        const v = classify(http, ice.public_ips, ice.host_ips);
+        verdict.className = "lab-verdict is-on " + v.cls;
+        verdict.textContent = v.text;
+        out.textContent = JSON.stringify(
+          {
+            http_exit: http,
+            ice_public_ips: ice.public_ips,
+            ice_host_ips: ice.host_ips,
+            ice_candidate_count: (ice.candidates || []).length,
+            candidates: (ice.candidates || []).map(({ type, protocol, ip }) => ({ type, protocol, ip })),
+            note: "DNS canaries / ECS need server-side measure — see FraudLens assess",
+            cta: "https://fraudlens.io/get-started/",
+          },
+          null,
+          2,
+        );
+      } catch (e) {
+        verdict.className = "lab-verdict is-on bad";
+        verdict.textContent = String(e);
+        out.textContent = String(e);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Run lab";
+      }
+    };
+  </script>
+</body>
+</html>
+

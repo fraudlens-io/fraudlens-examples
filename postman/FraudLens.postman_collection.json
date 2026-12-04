@@ -1,0 +1,198 @@
+{
+  "info": {
+    "_postman_id": "fraudlens-api-v11",
+    "name": "FraudLens API",
+    "description": "fk_pk_* browser collect · fk_sk_* server assess. Higher score = higher fraud risk. You enforce allow|challenge|block.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "https://fraudlens.io" },
+    { "key": "secretKey", "value": "fk_sk_growth_demo" },
+    { "key": "publishableKey", "value": "fk_pk_growth_demo" },
+    { "key": "session_id", "value": "" },
+    { "key": "user_id", "value": "postman_user_1" }
+  ],
+  "item": [
+    {
+      "name": "Meta",
+      "item": [
+        {
+          "name": "Health",
+          "request": { "method": "GET", "url": "{{baseUrl}}/v1/health" }
+        },
+        {
+          "name": "Schema",
+          "request": { "method": "GET", "url": "{{baseUrl}}/v1/schema" }
+        },
+        {
+          "name": "OpenAPI JSON",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/openapi.json" }
+        }
+      ]
+    },
+    {
+      "name": "Assess",
+      "item": [
+        {
+          "name": "Assess email only",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "X-Api-Key", "value": "{{secretKey}}" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "postman-{{$guid}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"user@mailinator.com\",\n  \"user_id\": \"{{user_id}}\",\n  \"policy\": \"balanced\",\n  \"context\": { \"flow\": \"signup\" }\n}"
+            },
+            "url": "{{baseUrl}}/v1/assess"
+          }
+        },
+        {
+          "name": "Assess with session + user",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "X-Api-Key", "value": "{{secretKey}}" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "postman-live-{{$guid}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"user@mailinator.com\",\n  \"session_id\": \"{{session_id}}\",\n  \"user_id\": \"{{user_id}}\",\n  \"watch_mode\": \"continuous\",\n  \"context\": { \"flow\": \"login\" }\n}"
+            },
+            "url": "{{baseUrl}}/v1/assess"
+          }
+        },
+        {
+          "name": "Email reputation",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "X-Api-Key", "value": "{{secretKey}}" }],
+            "url": "{{baseUrl}}/v1/email/user@mailinator.com"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Network (auth)",
+      "item": [
+        {
+          "name": "Create session (publishable)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const j = pm.response.json();",
+                  "if (j.session_id) pm.collectionVariables.set('session_id', j.session_id);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "X-Api-Key", "value": "{{publishableKey}}" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Origin", "value": "https://fraudlens.io" }
+            ],
+            "body": { "mode": "raw", "raw": "{ \"policy\": \"balanced\" }" },
+            "url": "{{baseUrl}}/v1/network/sessions"
+          }
+        },
+        {
+          "name": "Get session result",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "X-Api-Key", "value": "{{secretKey}}" }],
+            "url": "{{baseUrl}}/v1/network/sessions/{{session_id}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Account",
+      "item": [
+        {
+          "name": "Get account",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "X-Api-Key", "value": "{{secretKey}}" }],
+            "url": "{{baseUrl}}/v1/account"
+          }
+        },
+        {
+          "name": "Get decision policy",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "X-Api-Key", "value": "{{secretKey}}" }],
+            "url": "{{baseUrl}}/v1/account/decision-policy"
+          }
+        },
+        {
+          "name": "Set decision policy (soft)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "X-Api-Key", "value": "{{secretKey}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"preset\": \"soft\",\n  \"allow_min\": 50,\n  \"challenge_min\": 25,\n  \"email_weight\": 0.36\n}"
+            },
+            "url": "{{baseUrl}}/v1/account/decision-policy"
+          }
+        },
+        {
+          "name": "Set origins",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "X-Api-Key", "value": "{{secretKey}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"origins\": [\"https://fraudlens.io\", \"http://localhost:3000\"] }"
+            },
+            "url": "{{baseUrl}}/v1/account/origins"
+          }
+        },
+        {
+          "name": "Stats",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "X-Api-Key", "value": "{{secretKey}}" }],
+            "url": "{{baseUrl}}/v1/account/stats?days=30"
+          }
+        },
+        {
+          "name": "Profiles list",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "X-Api-Key", "value": "{{secretKey}}" }],
+            "url": "{{baseUrl}}/v1/account/profiles?limit=20"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Public (rate-limited)",
+      "item": [
+        {
+          "name": "Public create session",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/v1/public/session"
+          }
+        }
+      ]
+    }
+  ]
+}
+

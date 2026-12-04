@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>FraudLens hang snippet — signup collect</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 28rem; margin: 2rem auto; padding: 0 1rem; }
+    label { display: block; margin: 0.75rem 0 0.25rem; font-size: 0.9rem; }
+    input { width: 100%; padding: 0.5rem; box-sizing: border-box; }
+    button { margin-top: 1rem; padding: 0.6rem 1rem; }
+    code { font-size: 0.85rem; }
+    .note { color: #444; font-size: 0.85rem; margin-top: 1.5rem; }
+  </style>
+</head>
+<body>
+  <h1>Signup (demo hang)</h1>
+  <p>Publishable key only. Assess runs on your <strong>server</strong> with <code>fk_sk_*</code>.</p>
+
+  <form id="signup">
+    <label for="email">Email</label>
+    <input id="email" name="email" type="email" required placeholder="user@example.com" />
+    <button type="submit">Continue</button>
+  </form>
+
+  <p class="note">
+    Docs: <a href="https://fraudlens.io/docs/placement/">placement</a> ·
+    Replace <code>fk_pk_REPLACE</code> · prefer first-party <code>/c.js</code> in production.
+  </p>
+
+  <!-- Production: same-origin /c.js after allowlisting your origin -->
+  <script src="https://fraudlens.io/c.js" async></script>
+  <script>
+    function boot() {
+      if (!window.FX && !window.Frod) return setTimeout(boot, 50);
+      const auto = (window.FX || window.Frod).auto;
+      auto({
+        publishableKey: "fk_pk_REPLACE",
+        form: "#signup",
+        hang: "page",
+        mode: "full",
+        progressive: true,
+      });
+    }
+    boot();
+
+    document.getElementById("signup").addEventListener("submit", (e) => {
+      // Demo only — real apps POST email + session_id to YOUR backend, then assess server-side.
+      e.preventDefault();
+      alert("Wire submit → your server → POST /v1/assess with fk_sk_* (see ../curl/assess.sh)");
+    });
+  </script>
+</body>
+</html>

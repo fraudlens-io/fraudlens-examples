@@ -1,0 +1,19 @@
+# Copy to your app as .github/workflows/fraudlens-smoke.yml
+# Secrets: FRAUDLENS_SECRET_KEY
+name: FraudLens smoke
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 9 * * 1"
+jobs:
+  email-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: EmailRep-shaped GET
+        env:
+          KEY: ${{ secrets.FRAUDLENS_SECRET_KEY }}
+        run: |
+          curl -sS -f -H "X-Api-Key: $KEY" \
+            "https://fraudlens.io/v1/email/user@mailinator.com" | head -c 400
+      - name: Health
+        run: curl -sS -f https://fraudlens.io/v1/health
